@@ -1,0 +1,11 @@
+node_modules/
+out/
+out-unit/
+dist/
+.vscode-test/
+.vscode-test-web/
+*.vsix
+coverage/
+.DS_Store
+*.log
+

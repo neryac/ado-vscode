@@ -1,0 +1,198 @@
+{
+    "name": "ado-vscode",
+    "displayName": "Azure DevOps for VS Code",
+    "description": "Azure DevOps Work Items, Pull Requests, and Pipelines inside VS Code.",
+    "version": "0.0.1",
+    "publisher": "your-publisher-id",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "https://example.com/ado-vscode.git"
+    },
+    "engines": {
+        "vscode": "^1.90.0"
+    },
+    "categories": [
+        "Other"
+    ],
+    "activationEvents": [
+        "onStartupFinished",
+        "onCommand:ado.setup",
+        "onView:ado.workItems",
+        "onView:ado.pullRequests",
+        "onView:ado.pipelines"
+    ],
+    "main": "./out/extension.js",
+    "contributes": {
+        "commands": [
+            {
+                "command": "ado.setup",
+                "title": "Azure DevOps: Setup"
+            },
+            {
+                "command": "ado.selectProject",
+                "title": "Azure DevOps: Select Project"
+            },
+            {
+                "command": "ado.selectWorkItemQuery",
+                "title": "Azure DevOps: Select Work Item Query"
+            },
+            {
+                "command": "ado.openWorkItem",
+                "title": "Azure DevOps: Open Work Item"
+            },
+            {
+                "command": "ado.selectRepository",
+                "title": "Azure DevOps: Select Repository"
+            },
+            {
+                "command": "ado.openPullRequest",
+                "title": "Azure DevOps: Open Pull Request"
+            },
+            {
+                "command": "ado.openPipeline",
+                "title": "Azure DevOps: Open Pipeline"
+            },
+            {
+                "command": "ado.pullRequestApprove",
+                "title": "Azure DevOps: Approve Pull Request"
+            },
+            {
+                "command": "ado.pullRequestWait",
+                "title": "Azure DevOps: Mark Pull Request as Waiting"
+            },
+            {
+                "command": "ado.pullRequestReject",
+                "title": "Azure DevOps: Reject Pull Request"
+            },
+            {
+                "command": "ado.refreshWorkItems",
+                "title": "Azure DevOps: Refresh Work Items"
+            },
+            {
+                "command": "ado.refreshPullRequests",
+                "title": "Azure DevOps: Refresh Pull Requests"
+            },
+            {
+                "command": "ado.refreshPipelines",
+                "title": "Azure DevOps: Refresh Pipelines"
+            }
+        ],
+        "viewsContainers": {
+            "activitybar": [
+                {
+                    "id": "ado",
+                    "title": "Azure DevOps",
+                    "icon": "$(organization)"
+                }
+            ]
+        },
+        "views": {
+            "ado": [
+                {
+                    "id": "ado.workItems",
+                    "name": "Work Items"
+                },
+                {
+                    "id": "ado.pullRequests",
+                    "name": "Pull Requests"
+                },
+                {
+                    "id": "ado.pipelines",
+                    "name": "Pipelines"
+                }
+            ]
+        },
+        "menus": {
+            "view/item/context": [
+                {
+                    "command": "ado.pullRequestApprove",
+                    "when": "view == ado.pullRequests && viewItem == pullRequest",
+                    "group": "inline@1"
+                },
+                {
+                    "command": "ado.pullRequestWait",
+                    "when": "view == ado.pullRequests && viewItem == pullRequest",
+                    "group": "inline@2"
+                },
+                {
+                    "command": "ado.pullRequestReject",
+                    "when": "view == ado.pullRequests && viewItem == pullRequest",
+                    "group": "inline@3"
+                }
+            ]
+        },
+        "configuration": {
+            "title": "Azure DevOps",
+            "properties": {
+                "ado.baseUrl": {
+                    "type": "string",
+                    "default": "https://dev.azure.com",
+                    "description": "Azure DevOps base URL."
+                },
+                "ado.organization": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Azure DevOps organization name (for example: contoso)."
+                },
+                "ado.telemetry.enabled": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Enable anonymous usage telemetry."
+                },
+                "ado.features.workItems": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Enable Work Items feature surface."
+                },
+                "ado.features.pullRequests": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Enable Pull Requests feature surface."
+                },
+                "ado.features.pipelines": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Enable Pipelines feature surface."
+                },
+                "ado.features.verboseLogs": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Enable verbose extension logging."
+                }
+            }
+        }
+    },
+    "scripts": {
+        "clean": "rimraf out dist",
+        "clean:unit": "rimraf out-unit",
+        "compile": "tsc -p ./ --noEmit && npm run bundle",
+        "bundle": "esbuild ./src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=out/extension.js --sourcemap",
+        "watch": "tsc -w -p ./ --noEmit",
+        "build:unit": "npm run clean:unit && tsc -p ./ --noEmit false --outDir out-unit --rootDir src",
+        "test:unit": "npm run build:unit && mocha \"out-unit/test/unit/**/*.test.js\"",
+        "lint": "eslint src --ext .ts",
+        "format": "prettier --write .",
+        "test": "npm run compile && npm run lint && npm run test:unit",
+        "test:extension": "npm run compile && node ./out/test/runTest.js",
+        "package": "vsce package"
+    },
+    "devDependencies": {
+        "@types/glob": "^8.1.0",
+        "@types/mocha": "^10.0.6",
+        "@types/node": "^22.7.4",
+        "@types/vscode": "^1.90.0",
+        "@typescript-eslint/eslint-plugin": "^8.11.0",
+        "@typescript-eslint/parser": "^8.11.0",
+        "@vscode/test-electron": "^2.4.1",
+        "axios": "^1.7.7",
+        "esbuild": "^0.25.2",
+        "eslint": "^9.12.0",
+        "mocha": "^10.7.3",
+        "prettier": "^3.6.2",
+        "rimraf": "^6.0.1",
+        "typescript": "^5.6.3",
+        "vsce": "^2.15.0"
+    },
+    "dependencies": {}
+}
