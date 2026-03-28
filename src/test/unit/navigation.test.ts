@@ -10,7 +10,10 @@ import { buildAdoBaseUrl } from "../../ado-client/adoClient";
 
 describe("navigation and client url helpers", () => {
     it("normalizeBaseUrl removes trailing slash", () => {
-        assert.equal(normalizeBaseUrl("https://dev.azure.com/"), "https://dev.azure.com");
+        assert.equal(
+            normalizeBaseUrl("https://dev.azure.com/"),
+            "https://dev.azure.com",
+        );
     });
 
     it("buildAdoBaseUrl composes base + organization", () => {
@@ -56,7 +59,9 @@ describe("navigation and client url helpers", () => {
             getMissingPullRequestContextMessage(true, false),
             "Select project and repository before opening a pull request.",
         );
-        assert.equal(getMissingPullRequestContextMessage(true, true), undefined);
+        assert.equal(
+            getMissingPullRequestContextMessage(true, true),
+            undefined,
+        );
     });
 });
-

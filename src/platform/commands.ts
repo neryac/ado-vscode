@@ -287,9 +287,7 @@ export function registerCommands(app: AppContext): void {
                 Boolean(session.selectedRepository),
             );
             if (missingMessage) {
-                await vscode.window.showWarningMessage(
-                    missingMessage,
-                );
+                await vscode.window.showWarningMessage(missingMessage);
                 return;
             }
 
