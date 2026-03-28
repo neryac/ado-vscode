@@ -1,11 +1,6 @@
 import * as vscode from "vscode";
 import { TokenStore } from "./tokenStore";
-
-export interface AuthProvider {
-    getAccessToken(): Promise<string | undefined>;
-    ensureSignedIn(): Promise<string | undefined>;
-    signOut(): Promise<void>;
-}
+import { AuthMethod, AuthProvider, AuthSession } from "./types";
 
 export class PatAuthProvider implements AuthProvider {
     private readonly tokenStore: TokenStore;
@@ -14,12 +9,36 @@ export class PatAuthProvider implements AuthProvider {
         this.tokenStore = tokenStore;
     }
 
-    async getAccessToken(): Promise<string | undefined> {
-        return this.tokenStore.getPat();
+    private toSession(token: string): AuthSession {
+        return {
+            method: "pat",
+            accessToken: token,
+            authorizationHeader: `Basic ${Buffer.from(`:${token}`).toString("base64")}`,
+        };
     }
 
-    async ensureSignedIn(): Promise<string | undefined> {
-        const existing = await this.getAccessToken();
+    async getSession(): Promise<AuthSession | undefined> {
+        const token = await this.tokenStore.getPat();
+        return token ? this.toSession(token) : undefined;
+    }
+
+    async getAccessToken(): Promise<string | undefined> {
+        const session = await this.getSession();
+        return session?.accessToken;
+    }
+
+    async getAuthorizationHeader(): Promise<string | undefined> {
+        const session = await this.getSession();
+        return session?.authorizationHeader;
+    }
+
+    async getCurrentMethod(): Promise<AuthMethod | undefined> {
+        const session = await this.getSession();
+        return session?.method;
+    }
+
+    async ensureSignedIn(): Promise<AuthSession | undefined> {
+        const existing = await this.getSession();
         if (existing) {
             return existing;
         }
@@ -35,10 +54,13 @@ export class PatAuthProvider implements AuthProvider {
         }
 
         await this.tokenStore.setPat(token);
-        return token;
+        return this.toSession(token);
     }
 
-    async signOut(): Promise<void> {
+    async signOut(method?: AuthMethod): Promise<void> {
+        if (method && method !== "pat") {
+            return;
+        }
         await this.tokenStore.clearPat();
     }
 }

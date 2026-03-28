@@ -17,7 +17,7 @@ import {
 } from "./types";
 
 export interface AdoClientAuthProvider {
-    getAccessToken(): Promise<string | undefined>;
+    getAuthorizationHeader(): Promise<string | undefined>;
 }
 
 export function buildAdoBaseUrl(baseUrl: string, organization: string): string {
@@ -51,9 +51,10 @@ export class AdoClient {
 
         this.http.interceptors.request.use(
             async (request: InternalAxiosRequestConfig) => {
-                const token = await authProvider.getAccessToken();
-                if (token) {
-                    request.headers.Authorization = `Basic ${Buffer.from(`:${token}`).toString("base64")}`;
+                const authorizationHeader =
+                    await authProvider.getAuthorizationHeader();
+                if (authorizationHeader) {
+                    request.headers.Authorization = authorizationHeader;
                 }
                 return request;
             },
