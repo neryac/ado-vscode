@@ -30,6 +30,22 @@
                 "title": "Azure DevOps: Setup"
             },
             {
+                "command": "ado.signIn",
+                "title": "Azure DevOps: Sign In"
+            },
+            {
+                "command": "ado.signOut",
+                "title": "Azure DevOps: Sign Out"
+            },
+            {
+                "command": "ado.useInteractiveAuth",
+                "title": "Azure DevOps: Use Interactive Login"
+            },
+            {
+                "command": "ado.usePatAuth",
+                "title": "Azure DevOps: Use PAT Authentication"
+            },
+            {
                 "command": "ado.selectProject",
                 "title": "Azure DevOps: Select Project"
             },
@@ -134,6 +150,28 @@
                     "type": "string",
                     "default": "",
                     "description": "Azure DevOps organization name (for example: contoso)."
+                },
+                "ado.defaultProject": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Optional default Azure DevOps project name to auto-select when accessible."
+                },
+                "ado.auth.preferredMethod": {
+                    "type": "string",
+                    "enum": [
+                        "interactive",
+                        "pat"
+                    ],
+                    "default": "interactive",
+                    "description": "Preferred sign-in method. Interactive uses VS Code Microsoft authentication and falls back to PAT when needed."
+                },
+                "ado.auth.microsoftScopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "default": [],
+                    "description": "Optional override for Microsoft authentication scopes used for interactive login."
                 },
                 "ado.telemetry.enabled": {
                     "type": "boolean",

@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { AppContext } from "../app/context";
 import { AdoProject, AdoQuery } from "../ado-client/types";
+import { AuthMethod, AuthSession } from "../auth/types";
 import {
     buildPipelineUrl,
     buildPullRequestUrl,
@@ -43,14 +44,138 @@ export function registerCommands(app: AppContext): void {
         session,
     } = app;
 
+    const getAuthCancelledMessage = (action: string): string =>
+        `${action} cancelled: sign-in was not completed.`;
+
+    const ensureAuthSession = async (
+        action: string,
+        preferredMethod?: AuthMethod,
+    ): Promise<AuthSession | undefined> => {
+        const authSession = await auth.ensureSignedIn(preferredMethod);
+        if (!authSession) {
+            await vscode.window.showWarningMessage(getAuthCancelledMessage(action));
+            return undefined;
+        }
+
+        return authSession;
+    };
+
+    const validateOrgAccess = async (): Promise<boolean> => {
+        try {
+            await adoClient.getConnectionData();
+            return true;
+        } catch (error) {
+            const message =
+                error instanceof Error ? error.message : "Unknown error";
+            await vscode.window.showWarningMessage(
+                `Signed in, but no access to organization '${config.organization}'. ${message}`,
+            );
+            await vscode.window.showInformationMessage(
+                "You can request organization access, switch 'ado.organization', or use PAT fallback from Azure DevOps: Use PAT Authentication.",
+            );
+            return false;
+        }
+    };
+
+    const trySelectDefaultProject = async (): Promise<void> => {
+        if (!config.defaultProject || session.selectedProject) {
+            return;
+        }
+
+        try {
+            const projects = await adoClient.getProjects();
+            const selected = projects.value.find(
+                (project) =>
+                    project.name.localeCompare(config.defaultProject, undefined, {
+                        sensitivity: "accent",
+                    }) === 0,
+            );
+
+            if (!selected) {
+                return;
+            }
+
+            session.selectedProject = selected;
+            session.selectedQuery = undefined;
+            logInfo(`Auto-selected default project: ${selected.name}`);
+            refreshWorkItemsView();
+            refreshPullRequestsView();
+            refreshPipelinesView();
+        } catch (error) {
+            const message =
+                error instanceof Error ? error.message : "Unknown error";
+            logInfo(`Skipping default project auto-select: ${message}`);
+        }
+    };
+
+    const signIn = vscode.commands.registerCommand("ado.signIn", async () => {
+        const authSession = await ensureAuthSession(
+            "Sign in",
+            config.authPreferredMethod,
+        );
+        if (!authSession) {
+            return;
+        }
+
+        if (!config.organization) {
+            await vscode.window.showWarningMessage(
+                "Sign-in succeeded. Set 'ado.organization' in VS Code settings to query Azure DevOps data.",
+            );
+            return;
+        }
+
+        const hasAccess = await validateOrgAccess();
+        if (!hasAccess) {
+            return;
+        }
+
+        await trySelectDefaultProject();
+        await vscode.window.showInformationMessage(
+            `Signed in using ${authSession.method === "interactive" ? "interactive login" : "PAT"}.`,
+        );
+    });
+
+    const signOut = vscode.commands.registerCommand("ado.signOut", async () => {
+        await auth.signOut();
+        await vscode.window.showInformationMessage(
+            "Signed out from Azure DevOps authentication providers.",
+        );
+    });
+
+    const useInteractiveAuth = vscode.commands.registerCommand(
+        "ado.useInteractiveAuth",
+        async () => {
+            const authSession = await ensureAuthSession(
+                "Interactive sign-in",
+                "interactive",
+            );
+            if (!authSession) {
+                return;
+            }
+
+            await vscode.window.showInformationMessage(
+                `Interactive sign-in active${authSession.accountLabel ? ` as ${authSession.accountLabel}` : ""}.`,
+            );
+        },
+    );
+
+    const usePatAuth = vscode.commands.registerCommand("ado.usePatAuth", async () => {
+        const authSession = await ensureAuthSession("PAT sign-in", "pat");
+        if (!authSession) {
+            return;
+        }
+
+        await vscode.window.showInformationMessage("PAT authentication is active.");
+    });
+
     const selectProject = vscode.commands.registerCommand(
         "ado.selectProject",
         async () => {
-            const token = await auth.ensureSignedIn();
-            if (!token) {
-                await vscode.window.showWarningMessage(
-                    "Project selection cancelled: PAT was not provided.",
-                );
+            const authSession = await ensureAuthSession(
+                "Project selection",
+                config.authPreferredMethod,
+            );
+            if (!authSession) {
                 return;
             }
 
@@ -109,11 +234,11 @@ export function registerCommands(app: AppContext): void {
                 return;
             }
 
-            const token = await auth.ensureSignedIn();
-            if (!token) {
-                await vscode.window.showWarningMessage(
-                    "Query selection cancelled: PAT was not provided.",
-                );
+            const authSession = await ensureAuthSession(
+                "Query selection",
+                config.authPreferredMethod,
+            );
+            if (!authSession) {
                 return;
             }
 
@@ -177,10 +302,17 @@ export function registerCommands(app: AppContext): void {
 
     const setup = vscode.commands.registerCommand("ado.setup", async () => {
         logInfo("Setup command invoked");
-        const token = await auth.ensureSignedIn();
-        if (!token) {
+        const authSession = await ensureAuthSession(
+            "Setup",
+            config.authPreferredMethod,
+        );
+        if (!authSession) {
+            return;
+        }
+
+        if (!config.organization) {
             await vscode.window.showWarningMessage(
-                "Setup cancelled: PAT was not provided.",
+                "Set 'ado.organization' in VS Code settings to enable data queries.",
             );
             return;
         }
@@ -192,19 +324,28 @@ export function registerCommands(app: AppContext): void {
                 data.authenticatedUser.providerDisplayName ??
                 "user";
             await vscode.window.showInformationMessage(
-                `Connected to Azure DevOps as ${userName}.`,
+                `Connected to Azure DevOps as ${userName} using ${authSession.method === "interactive" ? "interactive login" : "PAT"}.`,
             );
 
-            if (!config.organization) {
-                await vscode.window.showWarningMessage(
-                    "Set 'ado.organization' in VS Code settings to enable data queries.",
-                );
-            }
+            await trySelectDefaultProject();
         } catch (error) {
             const message =
                 error instanceof Error ? error.message : "Unknown error";
+            await vscode.window.showWarningMessage(
+                `Signed in, but no access to organization '${config.organization}'. ${message}`,
+            );
+            const patFallback = await vscode.window.showInformationMessage(
+                "Use PAT fallback instead?",
+                "Use PAT Authentication",
+            );
+
+            if (patFallback === "Use PAT Authentication") {
+                await vscode.commands.executeCommand("ado.usePatAuth");
+                return;
+            }
+
             await vscode.window.showErrorMessage(
-                `Connection validation failed: ${message}`,
+                "Connection validation failed. Verify organization access or switch auth method.",
             );
         }
     });
@@ -223,11 +364,11 @@ export function registerCommands(app: AppContext): void {
                 return;
             }
 
-            const token = await auth.ensureSignedIn();
-            if (!token) {
-                await vscode.window.showWarningMessage(
-                    "Repository selection cancelled: PAT was not provided.",
-                );
+            const authSession = await ensureAuthSession(
+                "Repository selection",
+                config.authPreferredMethod,
+            );
+            if (!authSession) {
                 return;
             }
 
@@ -354,11 +495,11 @@ export function registerCommands(app: AppContext): void {
             return;
         }
 
-        const token = await auth.ensureSignedIn();
-        if (!token) {
-            await vscode.window.showWarningMessage(
-                `${label} cancelled: PAT was not provided.`,
-            );
+        const authSession = await ensureAuthSession(
+            label,
+            config.authPreferredMethod,
+        );
+        if (!authSession) {
             return;
         }
 
@@ -486,6 +627,10 @@ export function registerCommands(app: AppContext): void {
     );
 
     context.subscriptions.push(
+        signIn,
+        signOut,
+        useInteractiveAuth,
+        usePatAuth,
         setup,
         openWorkItem,
         selectProject,
